@@ -58,8 +58,6 @@ public final class ModernUIForge extends ModernUIMod {
         if (!FMLEnvironment.production) {
             ModernUIMod.sDevelopment = true;
             LOGGER.debug(MARKER, "Auto detected in FML development environment");
-        } else if (ModernUI.class.getSigners() == null) {
-            LOGGER.warn(MARKER, "Signature is missing");
         }
 
         // TipTheScales doesn't work with OptiFine

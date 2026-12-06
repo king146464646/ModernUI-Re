@@ -34,7 +34,7 @@
 * Fix some bugs in the original version
 
 ### Description
-Modern UI for Minecraft, is a Minecraft Mod that is based on [Modern UI Core Framework](https://github.com/king146464646/ModernUI-Code) and Modern UI Core Extensions.
+Modern UI for Minecraft, is a Minecraft Mod that is based on [Modern UI Core Framework](https://github.com/king146464646/ModernUI-Code-Re) and Modern UI Core Extensions.
 It provides Modern UI bootstrap program in Minecraft environment and Modding API based on Forge/Fabric, 
 to make powerful Graphical User Interface in Minecraft.
 

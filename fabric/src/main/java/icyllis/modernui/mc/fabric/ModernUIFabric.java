@@ -34,8 +34,6 @@ public class ModernUIFabric extends ModernUIMod implements ModInitializer {
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             ModernUIMod.sDevelopment = true;
             LOGGER.debug(MARKER, "Auto detected in Fabric development environment");
-        } else if (ModernUI.class.getSigners() == null) {
-            LOGGER.warn(MARKER, "Signature is missing");
         }
 
         sLegendaryTooltipsLoaded = FabricLoader.getInstance().isModLoaded("legendarytooltips");

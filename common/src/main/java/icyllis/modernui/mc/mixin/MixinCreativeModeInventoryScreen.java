@@ -182,9 +182,7 @@ public abstract class MixinCreativeModeInventoryScreen
 
         final float rowCount = modernui$calculateRowCount();
         if (rowCount > 0) {
-            // Do not prefetch a row past the last page.
             if (modernui$smoothScrollOffs > 0.0f &&
-                    modernui$smoothScrollOffs + 1.0f / rowCount < 1.0f &&
                     modernui$renderMouseY - y > 60) {
                 modernui$rowOffset = 1;
             } else {
@@ -315,7 +313,7 @@ public abstract class MixinCreativeModeInventoryScreen
     private void modernui$scrollToRow(int visualRow, int rowOffset) {
         final int rowCount = Math.max(modernui$calculateRowCount(), 0);
         final int topRow = Mth.clamp(visualRow, 0, rowCount);
-        final int slotRow = Mth.clamp(topRow + rowOffset, 0, rowCount);
+        final int slotRow = Math.min(topRow + rowOffset, rowCount + 1);
         if (rowCount > 0) {
             // Keep scrollTo observable for mods that hook it, then overwrite
             // the slots with integer row indexing below.

@@ -21,7 +21,7 @@ dependencies {
     compileOnly 'org.spongepowered:mixin:0.8.5'
     compileOnly 'org.ow2.asm:asm-tree:9.5'
 
-    // ModernUI-Code jars built by build.yml, placed at <repo root>/libs
+    // ModernUI Code Re jars built by build.yml, placed at <repo root>/libs
     implementation fileTree(dir: rootProject.file('libs'), include: ['*.jar'])
     implementation("icyllis.modernui:ModernUI-Markflow:3.12.0") {
         transitive = false

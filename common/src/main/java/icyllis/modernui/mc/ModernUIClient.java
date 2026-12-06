@@ -99,6 +99,8 @@ public abstract class ModernUIClient extends ModernUI {
     public static volatile List<? extends String> sFallbackFontFamilyList;
     // font dir/paths to register
     public static volatile List<? extends String> sFontRegistrationList;
+    // the first font was unavailable and has been reset to the default, needs saving
+    private static volatile boolean sRestoredDefaultFont;
 
     protected volatile Typeface mTypeface;
     protected volatile FontFamily mFirstFontFamily;
@@ -262,6 +264,19 @@ public abstract class ModernUIClient extends ModernUI {
             CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0])).join();
         }
         boolean success = loadSingleFont(first, selected, firstSetter);
+        if (!success && !StringUtils.isEmpty(first) &&
+                !VANILLA_FONT_FAMILY.equals(first)) {
+            var firstFont = Config.CLIENT.mFirstFontFamily;
+            if (firstFont != null) {
+                final String defaultFont = firstFont.getDefault();
+                firstFont.set(defaultFont);
+                sFirstFontFamily = defaultFont;
+                sRestoredDefaultFont = true;
+                LOGGER.info(MARKER, "First font '{}' is unavailable, restored default font '{}'",
+                        first, defaultFont);
+                success = loadSingleFont(defaultFont, selected, firstSetter);
+            }
+        }
         for (String fallback : fallbacks) {
             success = loadSingleFont(fallback, selected, success ? null : firstSetter) | success;
         }
@@ -355,6 +370,7 @@ public abstract class ModernUIClient extends ModernUI {
                 assert mFirstFontFamily == null;
                 mTypeface = loadTypefaceInternal(this::setFirstFontFamily, true);
                 LOGGER.info(MARKER, "Loaded typeface: {}", mTypeface);
+                saveRestoredDefaultFont();
             }
         }
     }
@@ -366,6 +382,20 @@ public abstract class ModernUIClient extends ModernUI {
             mFirstFontFamily = null;
             mTypeface = loadTypefaceInternal(this::setFirstFontFamily, firstLoad);
             LOGGER.info(MARKER, "{} typeface: {}", firstLoad ? "Loaded" : "Reloaded", mTypeface);
+            saveRestoredDefaultFont();
+        }
+    }
+
+    private static void saveRestoredDefaultFont() {
+        if (!sRestoredDefaultFont) {
+            return;
+        }
+        sRestoredDefaultFont = false;
+        try {
+            MuiPlatform.get().saveConfig(Config.TYPE_CLIENT);
+        } catch (Exception e) {
+            LOGGER.warn(MARKER, "Failed to save restored default font '{}' to client config",
+                    VANILLA_FONT_FAMILY, e);
         }
     }
 
