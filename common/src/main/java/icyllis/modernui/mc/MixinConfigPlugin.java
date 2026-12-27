@@ -79,8 +79,12 @@ public class MixinConfigPlugin implements IMixinConfigPlugin {
         if (mDisableCreativeSmoothScrolling) {
             if (mixinClassName.equals("icyllis.modernui.mc.mixin.MixinCreativeModeInventoryScreen") ||
                     mixinClassName.equals("icyllis.modernui.mc.mixin.MixinItemPickerMenu") ||
-                    mixinClassName.equals("icyllis.modernui.mc.mixin.MixinAbstractContainerScreen") ||
                     mixinClassName.equals("icyllis.modernui.mc.mixin.MixinSlot")) {
+                return false;
+            }
+        }
+        if (mDisableListSmoothScrolling && mDisableCreativeSmoothScrolling) {
+            if (mixinClassName.equals("icyllis.modernui.mc.mixin.MixinAbstractContainerScreen")) {
                 return false;
             }
         }

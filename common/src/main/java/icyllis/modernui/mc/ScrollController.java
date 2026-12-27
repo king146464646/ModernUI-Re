@@ -69,7 +69,23 @@ public class ScrollController {
      * @param max scroll range
      */
     public void setMaxScroll(float max) {
-        maxValue = max;
+        maxValue = Math.max(0.0F, max);
+        currValue = Mth.clamp(currValue, 0.0F, maxValue);
+        startValue = Mth.clamp(startValue, 0.0F, maxValue);
+        targetValue = Mth.clamp(targetValue, 0.0F, maxValue);
+    }
+
+    /**
+     * Set the current scroll amount without animation.
+     *
+     * @param value the scroll amount
+     */
+    public void syncTo(float value) {
+        startValue = Mth.clamp(value, 0.0F, maxValue);
+        targetValue = startValue;
+        currValue = startValue;
+        duration = 0;
+        startTime = UIManager.getElapsedTime();
     }
 
     /**
