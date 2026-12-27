@@ -169,6 +169,15 @@ public abstract class MixinScrollPanel implements ScrollController.IListener, Sc
             modernui$initialized = true;
             float remembered = modernui$recallScroll();
             if (Float.isFinite(remembered) && remembered != 0.0F) {
+                int scrollAmount = getScrollAmount();
+                int max = Math.max(0, getMaxScroll());
+                if (scrollAmount > 0 && remembered > max && max >= scrollAmount) {
+                    float remainder = remembered
+                            - (float) (Math.floor(remembered / scrollAmount) * scrollAmount);
+                    if (remainder > 1.0e-3F && remainder < scrollAmount - 1.0e-3F) {
+                        remembered = max - scrollAmount + remainder;
+                    }
+                }
                 fieldValue = remembered;
                 scrollDistance = remembered;
             }

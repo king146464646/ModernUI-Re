@@ -68,6 +68,12 @@ public abstract class MixinCreativeModeInventoryScreen
     private float modernui$smoothScrollOffs = 0.0f;
 
     @Unique
+    private float modernui$resizeSmoothScrollOffs = Float.NaN;
+
+    @Unique
+    private CreativeModeTab modernui$resizeTab;
+
+    @Unique
     private int modernui$renderMouseX;
 
     @Unique
@@ -222,6 +228,25 @@ public abstract class MixinCreativeModeInventoryScreen
         graphics.pose().popPose();
 
         graphics.disableScissor();
+    }
+
+    @Inject(method = "resize", at = @At("HEAD"))
+    private void modernui$saveResizeScroll(Minecraft minecraft, int width, int height, CallbackInfo ci) {
+        modernui$resizeSmoothScrollOffs = modernui$smoothScrollOffs;
+        modernui$resizeTab = selectedTab;
+    }
+
+    @Inject(method = "resize", at = @At("RETURN"))
+    private void modernui$restoreResizeScroll(Minecraft minecraft, int width, int height, CallbackInfo ci) {
+        float saved = modernui$resizeSmoothScrollOffs;
+        CreativeModeTab tab = modernui$resizeTab;
+        modernui$resizeSmoothScrollOffs = Float.NaN;
+        modernui$resizeTab = null;
+        if (Float.isFinite(saved) && tab == selectedTab) {
+            modernui$smoothScrollOffs = saved;
+            scrollOffs = saved;
+            menu.scrollTo(scrollOffs);
+        }
     }
 
     @Inject(method = "selectTab", at = @At("HEAD"))
