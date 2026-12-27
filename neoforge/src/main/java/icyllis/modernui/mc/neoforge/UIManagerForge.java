@@ -260,32 +260,25 @@ public final class UIManagerForge extends UIManager implements LifecycleOwner {
         }
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    void onRenderTooltipH(@Nonnull RenderTooltipEvent.Pre event) {
-        if (TooltipRenderer.sTooltip && TooltipRenderer.sStyle == Config.TooltipStyle.MODERN) {
+    @SubscribeEvent(priority = EventPriority.LOW)
+    void onRenderTooltip(@Nonnull RenderTooltipEvent.Pre event) {
+        if (!TooltipRenderer.sTooltip) {
+            return;
+        }
+        if (TooltipRenderer.sStyle == Config.TooltipStyle.MODERN) {
             enqueueExtTooltip(event.getItemStack(), event.getGraphics(),
                     event.getComponents(),
                     event.getX(), event.getY(), event.getFont(),
                     event.getScreenWidth(), event.getScreenHeight(),
                     event.getTooltipPositioner());
-
             // our tooltip is translucent, need transparency sorting
-            // we will cancel this event later, see below
-        }
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOW)
-    void onRenderTooltipL(@Nonnull RenderTooltipEvent.Pre event) {
-        if (TooltipRenderer.sTooltip) {
-            if (TooltipRenderer.sStyle == Config.TooltipStyle.MODERN) {
-                event.setCanceled(true);
-            } else {
-                mTooltipRenderer.beginVanillaTooltip(event.getGraphics(),
-                        event.getComponents(), event.getFont(),
-                        event.getX(), event.getY(),
-                        event.getScreenWidth(), event.getScreenHeight(),
-                        event.getTooltipPositioner());
-            }
+            event.setCanceled(true);
+        } else {
+            mTooltipRenderer.beginVanillaTooltip(event.getGraphics(),
+                    event.getComponents(), event.getFont(),
+                    event.getX(), event.getY(),
+                    event.getScreenWidth(), event.getScreenHeight(),
+                    event.getTooltipPositioner());
         }
     }
 

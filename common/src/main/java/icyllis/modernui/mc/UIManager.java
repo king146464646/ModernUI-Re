@@ -1134,9 +1134,12 @@ public abstract class UIManager implements LifecycleOwner {
         glfwSetCursor(mWindow.getWindow(), MemoryUtil.NULL);
     }
 
-    // Hooks only record tooltip requests here; Screen.renderWithTooltip draws
-    // them at TAIL so late mixins (e.g. creative tab banners) cannot cover them.
+    // Hooks record tooltip requests during Screen.renderWithTooltip and draw them
+    // at TAIL so late mixins (e.g. creative tab banners) cannot cover them.
+    // Requests outside that phase (e.g. JEI's screen foreground event) are drawn
+    // immediately, otherwise they would be discarded next frame.
     private final List<PendingTooltip> mPendingTooltips = new ArrayList<>(2);
+    private boolean mRenderWithTooltip;
 
     public TooltipRenderer getTooltipRenderer() {
         return mTooltipRenderer;
@@ -1148,22 +1151,32 @@ public abstract class UIManager implements LifecycleOwner {
                                   int x, int y, Font font,
                                   int screenWidth, int screenHeight,
                                   ClientTooltipPositioner positioner) {
+        if (!mRenderWithTooltip) {
+            drawExtTooltip(itemStack, graphics, components,
+                    x, y, font, screenWidth, screenHeight, positioner);
+            return;
+        }
         mPendingTooltips.add(new PendingTooltip(itemStack, graphics, components,
                 x, y, font, screenWidth, screenHeight, positioner));
     }
 
     public void clearPendingTooltips() {
         mPendingTooltips.clear();
+        mRenderWithTooltip = true;
     }
 
     public void drawPendingTooltips() {
-        for (int i = 0; i < mPendingTooltips.size(); i++) {
-            PendingTooltip p = mPendingTooltips.get(i);
-            drawExtTooltip(p.itemStack(), p.graphics(), p.components(),
-                    p.x(), p.y(), p.font(), p.screenWidth(), p.screenHeight(),
-                    p.positioner());
+        try {
+            for (int i = 0; i < mPendingTooltips.size(); i++) {
+                PendingTooltip p = mPendingTooltips.get(i);
+                drawExtTooltip(p.itemStack(), p.graphics(), p.components(),
+                        p.x(), p.y(), p.font(), p.screenWidth(), p.screenHeight(),
+                        p.positioner());
+            }
+        } finally {
+            mPendingTooltips.clear();
+            mRenderWithTooltip = false;
         }
-        mPendingTooltips.clear();
     }
 
     private record PendingTooltip(ItemStack itemStack,

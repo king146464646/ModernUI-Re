@@ -32,6 +32,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
@@ -187,6 +188,35 @@ public abstract class MixinChatComponent {
         if (modernUI_MC$scissoring) {
             modernUI_MC$scissoring = false;
             graphics.disableScissor();
+        }
+    }
+
+    @Redirect(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIIII)V", ordinal = 0))
+    private void modernUI_MC$drawScrollbarTrack(GuiGraphics graphics, int x1, int y1,
+                                                int x2, int y2, int z, int color) {
+        modernUI_MC$fillScrollbar(graphics, x1, y1, x2, y2, z, color);
+    }
+
+    @Redirect(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIIII)V", ordinal = 1))
+    private void modernUI_MC$drawScrollbarThumb(GuiGraphics graphics, int x1, int y1,
+                                                int x2, int y2, int z, int color) {
+        modernUI_MC$fillScrollbar(graphics, x1, y1, x2, y2, z, color);
+    }
+
+    @Unique
+    private void modernUI_MC$fillScrollbar(GuiGraphics graphics, int x1, int y1,
+                                           int x2, int y2, int z, int color) {
+        if (modernUI_MC$frac > 0.0f) {
+            float offset = modernUI_MC$frac * getLinesPerPage() * getLineHeight()
+                    / trimmedMessages.size();
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0f, -offset, 0.0f);
+            graphics.fill(x1, y1, x2, y2, z, color);
+            graphics.pose().popPose();
+        } else {
+            graphics.fill(x1, y1, x2, y2, z, color);
         }
     }
 
