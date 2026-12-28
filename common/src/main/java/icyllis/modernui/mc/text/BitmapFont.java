@@ -196,13 +196,16 @@ public class BitmapFont implements Font, AutoCloseable {
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 int c = bitmap.getPixelARGB(x, y);
-                if ((c >>> 24) != 0) {
-                    int r = (c >> 16) & 0xFF;
-                    int g = (c >> 8) & 0xFF;
-                    int b = c & 0xFF;
-                    if (r != g || g != b) {
-                        return true;
-                    }
+                if ((c >>> 24) < 16) {
+                    continue;
+                }
+                int r = (c >> 16) & 0xFF;
+                int g = (c >> 8) & 0xFF;
+                int b = c & 0xFF;
+                int max = Math.max(r, Math.max(g, b));
+                int min = Math.min(r, Math.min(g, b));
+                if (max - min > 1) {
+                    return true;
                 }
             }
         }

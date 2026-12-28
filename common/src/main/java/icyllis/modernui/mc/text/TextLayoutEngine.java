@@ -269,6 +269,8 @@ public class TextLayoutEngine extends FontResourceManager
      */
     private final HashMap<ResourceLocation, FontCollection> mFontCollections = new HashMap<>();
 
+    private volatile Map<ResourceLocation, FontCollection> mRawFontCollections = Map.of();
+
     private volatile FontCollection mRawDefaultFontCollection;
 
     private volatile Map<FontFamily, FontOption.Filter> mFamilyFilters = Map.of();
@@ -538,6 +540,8 @@ public class TextLayoutEngine extends FontResourceManager
             }
         }
 
+        Set<ResourceLocation> rebuiltFonts = rebuildNamedFontCollections();
+
         if (mVanillaFontManager != null) {
             var fontSets = ((AccessFontManager) mVanillaFontManager).getFontSets();
             if (fontSets.get(Minecraft.DEFAULT_FONT) instanceof StandardFontSet standardFontSet) {
@@ -552,7 +556,13 @@ public class TextLayoutEngine extends FontResourceManager
                     continue;
                 }
                 if (e.getValue() instanceof StandardFontSet standardFontSet) {
-                    standardFontSet.invalidateCache(mResLevel);
+                    FontCollection collection = rebuiltFonts.contains(e.getKey())
+                            ? mFontCollections.get(e.getKey()) : null;
+                    if (collection != null) {
+                        standardFontSet.reload(collection, mResLevel);
+                    } else {
+                        standardFontSet.invalidateCache(mResLevel);
+                    }
                 }
             }
             if (!fontSets.containsKey(Minecraft.UNIFORM_FONT)) {
@@ -564,6 +574,70 @@ public class TextLayoutEngine extends FontResourceManager
 
         LOGGER.info(MARKER, "Reloaded text layout engine, res level: {} to {}, locale: {}, layout RTL: {}",
                 oldLevel, mResLevel, locale, layoutRtl);
+    }
+
+    @Nonnull
+    private Set<ResourceLocation> rebuildNamedFontCollections() {
+        final Map<ResourceLocation, FontCollection> raw = mRawFontCollections;
+        if (raw.isEmpty()) {
+            return Set.of();
+        }
+        final FontCollection defaultCollection = mFontCollections.get(Minecraft.DEFAULT_FONT);
+        Set<ResourceLocation> changed = new HashSet<>();
+        for (var entry : raw.entrySet()) {
+            final ResourceLocation name = entry.getKey();
+            if (Minecraft.DEFAULT_FONT.equals(name)) {
+                continue;
+            }
+            final List<FontFamily> families = entry.getValue().getFamilies();
+            final List<FontFamily> filtered = new ArrayList<>(families.size());
+            for (FontFamily family : families) {
+                if (isResourcePackFontExcluded(family) ||
+                        isResourcePackEmojiExcluded(family)) {
+                    continue;
+                }
+                filtered.add(family);
+            }
+            if (filtered.isEmpty()) {
+                if (defaultCollection == null) {
+                    if (mFontCollections.remove(name) != null) {
+                        changed.add(name);
+                    }
+                    continue;
+                }
+                FontCollection old = mFontCollections.get(name);
+                if (old != null && sameFamilies(old.getFamilies(), defaultCollection.getFamilies())) {
+                    continue;
+                }
+                mFontCollections.put(name, defaultCollection);
+                changed.add(name);
+                continue;
+            }
+            final FontCollection old = mFontCollections.get(name);
+            if (old != null && sameFamilies(old.getFamilies(), filtered)) {
+                continue;
+            }
+            mFontCollections.put(name,
+                    new FontCollection(filtered.toArray(new FontFamily[0])));
+            changed.add(name);
+        }
+        return changed;
+    }
+
+    private static boolean sameFamilies(@Nonnull List<FontFamily> a,
+                                        @Nonnull List<FontFamily> b) {
+        if (a == b) {
+            return true;
+        }
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0, e = a.size(); i < e; i++) {
+            if (a.get(i) != b.get(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -740,6 +814,11 @@ public class TextLayoutEngine extends FontResourceManager
         if (containsIdentity(mRawDefaultFontCollection, family)) {
             return true;
         }
+        for (var fontCollection : mRawFontCollections.values()) {
+            if (containsIdentity(fontCollection, family)) {
+                return true;
+            }
+        }
         for (var fontCollection : mFontCollections.values()) {
             if (containsIdentity(fontCollection, family)) {
                 return true;
@@ -846,8 +925,17 @@ public class TextLayoutEngine extends FontResourceManager
         // reload fonts
         mFontCollections.clear();
         mFontCollections.putAll(mRegisteredFonts);
-        mFontCollections.putAll(results.mFontCollections);
-        mRawDefaultFontCollection = mFontCollections.get(Minecraft.DEFAULT_FONT);
+        if (results.mFontCollections != null) {
+            mFontCollections.putAll(results.mFontCollections);
+            mRawFontCollections = Collections.unmodifiableMap(
+                    new LinkedHashMap<>(results.mFontCollections));
+        } else {
+            mRawFontCollections = Map.of();
+        }
+        mRawDefaultFontCollection = mRawFontCollections.get(Minecraft.DEFAULT_FONT);
+        if (mRawDefaultFontCollection == null) {
+            mRawDefaultFontCollection = mFontCollections.get(Minecraft.DEFAULT_FONT);
+        }
         mFamilyFilters = results.mFamilyFilters != null ? results.mFamilyFilters : Map.of();
         mVanillaFamilies = results.mVanillaFamilies != null ? results.mVanillaFamilies : List.of();
         mResourcePackFamilies = results.mResourcePackFamilies != null ? results.mResourcePackFamilies : Set.of();
@@ -886,23 +974,28 @@ public class TextLayoutEngine extends FontResourceManager
         if (current != null) {
             keep.addAll(current.getFamilies());
         }
+        Set<BitmapFont> closed = Collections.newSetFromMap(new IdentityHashMap<>());
         // close bitmaps if never baked
         for (var fontCollection : mFontCollections.values()) {
-            for (var family : fontCollection.getFamilies()) {
-                if (keep.contains(family)) {
-                    continue;
-                }
-                if (family.getClosestMatch(FontPaint.NORMAL) instanceof BitmapFont bitmapFont) {
-                    bitmapFont.close();
-                }
-            }
+            closeBitmapFonts(fontCollection, keep, closed);
         }
         if (mRawDefaultFontCollection != null) {
-            for (var family : mRawDefaultFontCollection.getFamilies()) {
-                if (keep.contains(family)) {
-                    continue;
-                }
-                if (family.getClosestMatch(FontPaint.NORMAL) instanceof BitmapFont bitmapFont) {
+            closeBitmapFonts(mRawDefaultFontCollection, keep, closed);
+        }
+        for (var fontCollection : mRawFontCollections.values()) {
+            closeBitmapFonts(fontCollection, keep, closed);
+        }
+    }
+
+    private static void closeBitmapFonts(@Nonnull FontCollection fontCollection,
+                                         @Nonnull Set<FontFamily> keep,
+                                         @Nonnull Set<BitmapFont> closed) {
+        for (var family : fontCollection.getFamilies()) {
+            if (keep.contains(family)) {
+                continue;
+            }
+            if (family.getClosestMatch(FontPaint.NORMAL) instanceof BitmapFont bitmapFont) {
+                if (closed.add(bitmapFont)) {
                     bitmapFont.close();
                 }
             }
@@ -1022,13 +1115,6 @@ public class TextLayoutEngine extends FontResourceManager
             for (var e : bundle.families.entrySet()) {
                 var filter = e.getValue();
                 if (e.getKey() instanceof FontFamily family) {
-                    // Skip color emoji from resource packs entirely when the
-                    // color emoji option is disabled.
-                    if (!ModernUIClient.sUseColorEmoji &&
-                            bundle.resourcePackFamilies.contains(family) &&
-                            family.isColorEmojiFont()) {
-                        continue;
-                    }
                     set.add(family);
                     real.add(family);
                     filters.merge(family, filter, (old, neu) -> neu.merge(old));
